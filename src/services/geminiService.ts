@@ -3,19 +3,20 @@ import { CodingLanguage, SnippetResponse } from "../types";
 
 
 export const fetchCodeSnippet = async (language: CodingLanguage): Promise<SnippetResponse> => {
-  try {
-    const response = await api.get<SnippetResponse>('api/snippets/random', {
-      params: { language }
-    });
-    return response.data;
-  } catch (error) {
-    console.error("Failed to fetch snippet from backend", error);
-    // Fallback for when backend is offline
-    return {
-      code: `// Error connecting to backend.\n// Ensure server is running at http://localhost:5000\n\nfunction hello() {\n  console.log("Hello World");\n}`,
-      language
-    };
-  }
+  const response = await api.get<SnippetResponse>('/api/snippets/random', {
+    params: { language }
+  });
+  return response.data;
+};
+
+// Built-in snippets so a failed fetch degrades to offline practice instead of a dead end.
+export const OFFLINE_SNIPPETS: Record<CodingLanguage, string> = {
+  [CodingLanguage.JAVASCRIPT]: 'function greet(name) {\n  return `Hello, ${name}!`;\n}',
+  [CodingLanguage.PYTHON]: 'def greet(name):\n    return f"Hello, {name}!"',
+  [CodingLanguage.CPP]: '#include <iostream>\nint main() {\n  std::cout << "Hello";\n  return 0;\n}',
+  [CodingLanguage.JAVA]: 'class Main {\n  public static void main(String[] args) {\n    System.out.println("Hi");\n  }\n}',
+  [CodingLanguage.GO]: 'package main\nimport "fmt"\nfunc main() {\n  fmt.Println("Hi")\n}',
+  [CodingLanguage.RUST]: 'fn main() {\n  println!("Hi");\n}',
 };
 
 

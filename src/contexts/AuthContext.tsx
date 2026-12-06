@@ -23,7 +23,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const checkAuth = async () => {
       try {
         const response = await api.get('/api/auth/me');
-        setUser(response.data);
+        const d = response.data;
+        // Backend returns a Mongoose doc (_id); normalize to the frontend User shape.
+        setUser(d ? { id: String(d._id ?? d.id), name: d.name, email: d.email, avatar: d.avatar, xp: d.xp ?? 0, level: d.level ?? 1 } : null);
       } catch (error) {
         // Not logged in
         setUser(null);
@@ -35,13 +37,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const login = () => {
-    // Redirect to backend Google OAuth endpoint
-    window.location.href = 'https://codetype-production.up.railway.app/auth/google';
+    // Redirect to backend Google OAuth endpoint (same host as the API)
+    window.location.href = new URL('/auth/google', api.defaults.baseURL).toString();
   };
 
   const logout = async () => {
     try {
-      await api.post('/auth/logout');
+      await api.post('/api/auth/logout');
       setUser(null);
     } catch (error) {
       console.error("Logout failed", error);
@@ -49,17 +51,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const addXP = async (amount: number) => {
-    if (user) {
-        // Optimistic update
-        const updatedUser = { ...user, xp: user.xp + amount };
-        setUser(updatedUser);
-        
-        // Sync with backend
-        try {
-            await api.post('api/users/xp', { xp: amount });
-        } catch (e) {
-            console.error("Failed to sync XP", e);
-        }
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const gain = Math.min(Math.round(amount), 1000);
+    // Functional update: no stale `user` closure on rapid calls; level stays in sync.
+    setUser((prev) => {
+      if (!prev) return prev;
+      const xp = prev.xp + gain;
+      return { ...prev, xp, level: Math.floor(xp / 1000) + 1 };
+    });
+
+    // Sync with backend (fire-and-forget; UI already updated)
+    try {
+        await api.post('/api/users/xp', { xp: gain });
+    } catch (e) {
+        console.error("Failed to sync XP", e);
     }
   };
 
